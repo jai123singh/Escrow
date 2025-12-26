@@ -1,34 +1,23 @@
-import { Connection, PublicKey, Transaction } from "@solana/web3.js";
-import {
-    Program,
-    AnchorProvider,
-    BN,
-    Idl,
-} from "@coral-xyz/anchor";
+import { PublicKey, Connection } from "@solana/web3.js";
+import { Program, AnchorProvider, BN } from "@coral-xyz/anchor";
 import {
     TOKEN_2022_PROGRAM_ID,
     TOKEN_PROGRAM_ID,
     getAssociatedTokenAddressSync,
-    ASSOCIATED_TOKEN_PROGRAM_ID,
     getMint,
     getAccount,
 } from "@solana/spl-token";
+import type { Escrow } from "../idl/escrow";
 import idl from "../idl/escrow.json";
-import {
-    OfferAccount,
-    OfferWithPublicKey,
-    MakeOfferParams,
-    TakeOfferParams,
-    RevokeOfferParams,
-} from "../idl/types";
-import { PROGRAM_ID, getOfferPda } from "../utils/programUtils";
+import type { OfferWithPublicKey, MakeOfferParams, TakeOfferParams, RevokeOfferParams } from "../idl/types";
+import { getOfferPda } from "../utils/programUtils";
 
 export class EscrowService {
-    private program: Program;
+    private program: Program<Escrow>;
     private connection: Connection;
 
     constructor(provider: AnchorProvider) {
-        this.program = new Program(idl as Idl, provider);
+        this.program = new Program(idl as unknown as Escrow, provider);
         this.connection = provider.connection;
     }
 
@@ -46,32 +35,12 @@ export class EscrowService {
         }
     }
 
-    async makeOffer(
-        params: MakeOfferParams,
-        wallet: PublicKey
-    ): Promise<string> {
+    async makeOffer(params: MakeOfferParams, wallet: PublicKey): Promise<string> {
         const { id, tokenAOfferedAmount, tokenBDemandedAmount, tokenMintA, tokenMintB } = params;
 
         const tokenMintAPubkey = new PublicKey(tokenMintA);
         const tokenMintBPubkey = new PublicKey(tokenMintB);
-
         const tokenProgram = await this.getTokenProgramForMint(tokenMintAPubkey);
-
-        const [offerPda] = getOfferPda(id);
-
-        const offerMakerTokenAccountA = getAssociatedTokenAddressSync(
-            tokenMintAPubkey,
-            wallet,
-            false,
-            tokenProgram
-        );
-
-        const vault = getAssociatedTokenAddressSync(
-            tokenMintAPubkey,
-            offerPda,
-            true,
-            tokenProgram
-        );
 
         const tx = await this.program.methods
             .makeOffer(
@@ -79,80 +48,32 @@ export class EscrowService {
                 new BN(tokenAOfferedAmount.toString()),
                 new BN(tokenBDemandedAmount.toString())
             )
-            .accounts({
-                systemProgram: new PublicKey("11111111111111111111111111111111"),
-                associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            .accountsPartial({
                 tokenProgram: tokenProgram,
                 tokenMintA: tokenMintAPubkey,
                 tokenMintB: tokenMintBPubkey,
                 offerMaker: wallet,
-                offerMakerTokenAccountA: offerMakerTokenAccountA,
-                offer: offerPda,
-                vault: vault,
             })
             .rpc();
 
         return tx;
     }
 
-    async takeOffer(
-        params: TakeOfferParams,
-        wallet: PublicKey
-    ): Promise<string> {
-        const { offerPublicKey, offerMaker, tokenMintA, tokenMintB } = params;
+    async takeOffer(params: TakeOfferParams, wallet: PublicKey): Promise<string> {
+        const { offerPublicKey, tokenMintA, tokenMintB } = params;
 
         const offerPubkey = new PublicKey(offerPublicKey);
-        const offerMakerPubkey = new PublicKey(offerMaker);
         const tokenMintAPubkey = new PublicKey(tokenMintA);
         const tokenMintBPubkey = new PublicKey(tokenMintB);
-
         const tokenProgramA = await this.getTokenProgramForMint(tokenMintAPubkey);
-        const tokenProgramB = await this.getTokenProgramForMint(tokenMintBPubkey);
-
-        const tokenProgram = tokenProgramA;
-
-        const vault = getAssociatedTokenAddressSync(
-            tokenMintAPubkey,
-            offerPubkey,
-            true,
-            tokenProgramA
-        );
-
-        const offerTakerTokenAccountA = getAssociatedTokenAddressSync(
-            tokenMintAPubkey,
-            wallet,
-            false,
-            tokenProgramA
-        );
-
-        const offerTakerTokenAccountB = getAssociatedTokenAddressSync(
-            tokenMintBPubkey,
-            wallet,
-            false,
-            tokenProgramB
-        );
-
-        const offerMakerTokenAccountB = getAssociatedTokenAddressSync(
-            tokenMintBPubkey,
-            offerMakerPubkey,
-            false,
-            tokenProgramB
-        );
 
         const tx = await this.program.methods
             .takeOffer()
-            .accounts({
-                tokenProgram: tokenProgram,
-                associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-                systemProgram: new PublicKey("11111111111111111111111111111111"),
+            .accountsPartial({
+                tokenProgram: tokenProgramA,
                 offerTaker: wallet,
-                offerMaker: offerMakerPubkey,
                 tokenMintA: tokenMintAPubkey,
                 tokenMintB: tokenMintBPubkey,
-                vault: vault,
-                offerTakerTokenAccountA: offerTakerTokenAccountA,
-                offerTakerTokenAccountB: offerTakerTokenAccountB,
-                offerMakerTokenAccountB: offerMakerTokenAccountB,
                 offer: offerPubkey,
             })
             .rpc();
@@ -160,41 +81,18 @@ export class EscrowService {
         return tx;
     }
 
-    async revokeOffer(
-        params: RevokeOfferParams,
-        wallet: PublicKey
-    ): Promise<string> {
+    async revokeOffer(params: RevokeOfferParams, wallet: PublicKey): Promise<string> {
         const { offerPublicKey, tokenMintA } = params;
 
         const offerPubkey = new PublicKey(offerPublicKey);
         const tokenMintAPubkey = new PublicKey(tokenMintA);
-
         const tokenProgram = await this.getTokenProgramForMint(tokenMintAPubkey);
-
-        const offerMakerTokenAccountA = getAssociatedTokenAddressSync(
-            tokenMintAPubkey,
-            wallet,
-            false,
-            tokenProgram
-        );
-
-        const vault = getAssociatedTokenAddressSync(
-            tokenMintAPubkey,
-            offerPubkey,
-            true,
-            tokenProgram
-        );
 
         const tx = await this.program.methods
             .revokeOffer()
-            .accounts({
+            .accountsPartial({
                 tokenProgram: tokenProgram,
-                systemProgram: new PublicKey("11111111111111111111111111111111"),
-                offerMaker: wallet,
-                tokenMintA: tokenMintAPubkey,
-                offerMakerTokenAccountA: offerMakerTokenAccountA,
                 offer: offerPubkey,
-                vault: vault,
             })
             .rpc();
 
@@ -254,7 +152,6 @@ export class EscrowService {
     async getAllOffers(): Promise<OfferWithPublicKey[]> {
         try {
             const accounts = await this.program.account.offer.all();
-
             const offers: OfferWithPublicKey[] = [];
 
             for (const account of accounts) {
@@ -308,14 +205,10 @@ export class EscrowService {
         return allOffers.filter((offer) => offer.offerMaker === maker);
     }
 
-    async getTokenBalance(
-        tokenMint: string,
-        owner: string
-    ): Promise<bigint> {
+    async getTokenBalance(tokenMint: string, owner: string): Promise<bigint> {
         try {
             const mintPubkey = new PublicKey(tokenMint);
             const ownerPubkey = new PublicKey(owner);
-
             const tokenProgram = await this.getTokenProgramForMint(mintPubkey);
 
             const tokenAccount = getAssociatedTokenAddressSync(

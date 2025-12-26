@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { AnchorProvider } from "@coral-xyz/anchor";
 import { EscrowService } from "../services/escrowService";
-import {
+import type {
     OfferWithPublicKey,
     MakeOfferParams,
     TakeOfferParams,
