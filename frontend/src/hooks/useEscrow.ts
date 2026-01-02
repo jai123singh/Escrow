@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { AnchorProvider } from "@coral-xyz/anchor";
+import { AnchorProvider, AnchorError } from "@coral-xyz/anchor";
 import { EscrowService } from "../services/escrowService";
 import type {
     OfferWithPublicKey,
@@ -9,6 +9,75 @@ import type {
     RevokeOfferParams,
 } from "../idl/types";
 import { generateOfferId, validateOfferParams } from "../utils/programUtils";
+
+type Result<T> = { success: true; data: T } | { success: false; error: string };
+
+function parseError(err: unknown, action?: string): string {
+    const actionLabel = action || "transaction";
+
+    if (err instanceof AnchorError) {
+        return err.error.errorMessage;
+    }
+
+    if (err && typeof err === "object") {
+        const e = err as Record<string, unknown>;
+        const fullMessage = e.message ? String(e.message) : "";
+        const lowerMessage = fullMessage.toLowerCase();
+        const logs = Array.isArray(e.logs) ? e.logs.join(" ").toLowerCase() : "";
+        const combined = lowerMessage + " " + logs;
+
+        if (
+            combined.includes("user rejected") ||
+            combined.includes("user cancelled") ||
+            combined.includes("user denied") ||
+            combined.includes("rejected the request") ||
+            combined.includes("transaction was rejected")
+        ) {
+            return "Transaction cancelled by user";
+        }
+
+        if (combined.includes("insufficient funds") || combined.includes("not enough balance")) {
+            return "Insufficient token balance. Please check your wallet balance.";
+        }
+
+        if (combined.includes("0x1") && combined.includes("tokenkeg")) {
+            return "Token transfer failed: Insufficient funds in your wallet";
+        }
+
+        if (combined.includes("account not found") || combined.includes("account does not exist")) {
+            return "Token account not found. You may need to create a token account first.";
+        }
+
+        if (combined.includes("already initialized")) {
+            return "This offer already exists. Please try a different configuration.";
+        }
+
+        if (combined.includes("account to be already initialized")) {
+            return "Token mint does not exist on this network. Please use valid devnet tokens.";
+        }
+
+        if (combined.includes("owned by a different program")) {
+            return "Token program mismatch. Both tokens must use the same token program (SPL Token or Token-2022).";
+        }
+
+        if (combined.includes("blockhash not found") || combined.includes("blockhash expired")) {
+            return "Transaction expired. Please try again.";
+        }
+
+        if (e.error && typeof e.error === "object") {
+            const anchorErr = e.error as Record<string, unknown>;
+            if (anchorErr.errorMessage && typeof anchorErr.errorMessage === "string") {
+                return anchorErr.errorMessage;
+            }
+        }
+
+        if (fullMessage && fullMessage.length < 200) {
+            return fullMessage;
+        }
+    }
+
+    return `Failed to ${actionLabel}. Please try again.`;
+}
 
 export function useEscrow() {
     const { connection } = useConnection();
@@ -34,10 +103,11 @@ export function useEscrow() {
             tokenMintB: string,
             tokenAOfferedAmount: bigint,
             tokenBDemandedAmount: bigint
-        ): Promise<{ txSignature: string; offerId: bigint } | null> => {
+        ): Promise<Result<{ txSignature: string; offerId: bigint }>> => {
             if (!escrowService || !wallet.publicKey) {
-                setError("wallet not connected");
-                return null;
+                const errorMsg = "Wallet not connected";
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             }
 
             const validation = validateOfferParams(
@@ -48,8 +118,9 @@ export function useEscrow() {
             );
 
             if (!validation.valid) {
-                setError(validation.error || "invalid params");
-                return null;
+                const errorMsg = validation.error || "Invalid parameters";
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             }
 
             setLoading(true);
@@ -68,10 +139,11 @@ export function useEscrow() {
 
                 const txSignature = await escrowService.makeOffer(params, wallet.publicKey);
 
-                return { txSignature, offerId: id };
-            } catch (err: any) {
-                setError(err.message || "failed to create offer");
-                return null;
+                return { success: true, data: { txSignature, offerId: id } };
+            } catch (err: unknown) {
+                const errorMsg = parseError(err, "create offer");
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             } finally {
                 setLoading(false);
             }
@@ -80,10 +152,11 @@ export function useEscrow() {
     );
 
     const takeOffer = useCallback(
-        async (offer: OfferWithPublicKey): Promise<string | null> => {
+        async (offer: OfferWithPublicKey): Promise<Result<string>> => {
             if (!escrowService || !wallet.publicKey) {
-                setError("wallet not connected");
-                return null;
+                const errorMsg = "Wallet not connected";
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             }
 
             setLoading(true);
@@ -100,10 +173,11 @@ export function useEscrow() {
 
                 const txSignature = await escrowService.takeOffer(params, wallet.publicKey);
 
-                return txSignature;
-            } catch (err: any) {
-                setError(err.message || "failed to take offer");
-                return null;
+                return { success: true, data: txSignature };
+            } catch (err: unknown) {
+                const errorMsg = parseError(err, "take offer");
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             } finally {
                 setLoading(false);
             }
@@ -112,15 +186,17 @@ export function useEscrow() {
     );
 
     const revokeOffer = useCallback(
-        async (offer: OfferWithPublicKey): Promise<string | null> => {
+        async (offer: OfferWithPublicKey): Promise<Result<string>> => {
             if (!escrowService || !wallet.publicKey) {
-                setError("wallet not connected");
-                return null;
+                const errorMsg = "Wallet not connected";
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             }
 
             if (offer.offerMaker !== wallet.publicKey.toString()) {
-                setError("only the offer maker can revoke");
-                return null;
+                const errorMsg = "Only the offer maker can revoke";
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             }
 
             setLoading(true);
@@ -135,10 +211,11 @@ export function useEscrow() {
 
                 const txSignature = await escrowService.revokeOffer(params, wallet.publicKey);
 
-                return txSignature;
-            } catch (err: any) {
-                setError(err.message || "failed to revoke offer");
-                return null;
+                return { success: true, data: txSignature };
+            } catch (err: unknown) {
+                const errorMsg = parseError(err, "revoke offer");
+                setError(errorMsg);
+                return { success: false, error: errorMsg };
             } finally {
                 setLoading(false);
             }

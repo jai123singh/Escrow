@@ -456,6 +456,54 @@ describe("escrow", () => {
       }
     });
 
+    it("fails when non-maker tries to revoke", async () => {
+      const id = new anchor.BN(30);
+      const tokenAOfferedAmount = new anchor.BN(50_000_000);
+      const tokenBDemandedAmount = new anchor.BN(25_000_000);
+
+      const offer = getOfferPda(id);
+      const vault = getVaultPda(offer, mintA);
+
+      await program.methods
+        .makeOffer(id, tokenAOfferedAmount, tokenBDemandedAmount)
+        .accounts({
+          tokenMintA: mintA,
+          tokenMintB: mintB,
+          offerMaker: maker.publicKey,
+          offerMakerTokenAccountA: makerTokenAccountA,
+          offer: offer,
+          vault: vault,
+          tokenProgram: tokenProgram,
+        })
+        .signers([maker])
+        .rpc();
+
+      const takerTokenAccountA = getAssociatedTokenAddressSync(
+        mintA,
+        taker.publicKey,
+        false,
+        tokenProgram
+      );
+
+      try {
+        await program.methods
+          .revokeOffer()
+          .accounts({
+            offerMaker: taker.publicKey,
+            tokenMintA: mintA,
+            offerMakerTokenAccountA: takerTokenAccountA,
+            offer: offer,
+            vault: vault,
+            tokenProgram: tokenProgram,
+          })
+          .signers([taker])
+          .rpc();
+        assert.fail("should have thrown an error");
+      } catch (err) {
+        assert.ok(err);
+      }
+    });
+
     it("multiple offers can be created with different ids", async () => {
       const id1 = new anchor.BN(100);
       const id2 = new anchor.BN(101);

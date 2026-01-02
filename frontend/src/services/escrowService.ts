@@ -10,14 +10,15 @@ import {
 import type { Escrow } from "../idl/escrow";
 import idl from "../idl/escrow.json";
 import type { OfferWithPublicKey, MakeOfferParams, TakeOfferParams, RevokeOfferParams } from "../idl/types";
-import { getOfferPda } from "../utils/programUtils";
+import { getOfferPda, PROGRAM_ID } from "../utils/programUtils";
 
 export class EscrowService {
     private program: Program<Escrow>;
     private connection: Connection;
 
     constructor(provider: AnchorProvider) {
-        this.program = new Program(idl as unknown as Escrow, provider);
+        const idlWithAddress = { ...idl, address: PROGRAM_ID.toString() };
+        this.program = new Program(idlWithAddress as unknown as Escrow, provider);
         this.connection = provider.connection;
     }
 

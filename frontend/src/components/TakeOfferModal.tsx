@@ -87,7 +87,7 @@ export const TakeOfferModal: FC<TakeOfferModalProps> = ({
                                 {vaultAmount.toFixed(4)}
                             </p>
                             <p style={{ color: "var(--text-secondary)" }}>
-                                {tokenA?.symbol || "TOKEN A"}
+                                {tokenA ? `${tokenA.symbol} - ${tokenA.name}` : "TOKEN A"}
                             </p>
                             <p
                                 style={{
@@ -120,7 +120,7 @@ export const TakeOfferModal: FC<TakeOfferModalProps> = ({
                                 {demandedAmount.toFixed(4)}
                             </p>
                             <p style={{ color: "var(--text-secondary)" }}>
-                                {tokenB?.symbol || "TOKEN B"}
+                                {tokenB ? `${tokenB.symbol} - ${tokenB.name}` : "TOKEN B"}
                             </p>
                             <p
                                 style={{

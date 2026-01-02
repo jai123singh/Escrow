@@ -74,7 +74,7 @@ pub fn make_offer(
         &context.accounts.offer_maker.to_account_info(),
         &context.accounts.token_program,
         None,
-    ).map_err(|_| EscrowError::InsufficentOfferMakerBalance)?;
+    ).map_err(|_| EscrowError::InsufficientOfferMakerBalance)?;
 
     context.accounts.offer.set_inner(Offer{
         id,

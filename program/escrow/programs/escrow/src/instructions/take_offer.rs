@@ -110,7 +110,7 @@ context: Context<TakeOffer>
         &context.accounts.offer_taker.to_account_info(),
         &context.accounts.token_program,
         None,
-    ).map_err(|_| EscrowError::InsufficentOfferTakerBalance)?;
+    ).map_err(|_| EscrowError::InsufficientOfferTakerBalance)?;
 
     Ok(())
 }

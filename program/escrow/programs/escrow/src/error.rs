@@ -2,11 +2,11 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum EscrowError{
-    #[msg("Insufficent token balance in offer maker's account")]
-    InsufficentOfferMakerBalance,
+    #[msg("Insufficient token balance in offer maker's account")]
+    InsufficientOfferMakerBalance,
 
     #[msg("Insufficient token balance in offer taker's account")]
-    InsufficentOfferTakerBalance,
+    InsufficientOfferTakerBalance,
 
     #[msg("Demanded token must be different from offered token")]
     InvalidTokenMint,

@@ -392,12 +392,12 @@
   "errors": [
     {
       "code": 6000,
-      "name": "InsufficentOfferMakerBalance",
-      "msg": "Insufficent token balance in offer maker's account"
+      "name": "InsufficientOfferMakerBalance",
+      "msg": "Insufficient token balance in offer maker's account"
     },
     {
       "code": 6001,
-      "name": "InsufficentOfferTakerBalance",
+      "name": "InsufficientOfferTakerBalance",
       "msg": "Insufficient token balance in offer taker's account"
     },
     {

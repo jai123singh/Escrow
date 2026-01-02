@@ -630,12 +630,12 @@ export type Escrow = {
   errors: [
     {
       code: 6000;
-      name: "insufficentOfferMakerBalance";
-      msg: "Insufficent token balance in offer maker's account";
+      name: "insufficientOfferMakerBalance";
+      msg: "Insufficient token balance in offer maker's account";
     },
     {
       code: 6001;
-      name: "insufficentOfferTakerBalance";
+      name: "insufficientOfferTakerBalance";
       msg: "Insufficient token balance in offer taker's account";
     },
     {

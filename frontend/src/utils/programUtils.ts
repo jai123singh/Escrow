@@ -1,9 +1,11 @@
 import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 
-export const PROGRAM_ID = new PublicKey(
-    import.meta.env.VITE_PROGRAM_ID || "6kTpPk3Bm4SfY2KuLF5sH4cpsTwBUtyJ5j3prMB92i7Q"
-);
+const programIdString = import.meta.env.VITE_PROGRAM_ID;
+if (!programIdString) {
+    throw new Error("VITE_PROGRAM_ID environment variable is not set");
+}
+export const PROGRAM_ID = new PublicKey(programIdString);
 
 export const OFFER_SEED = Buffer.from("offer");
 

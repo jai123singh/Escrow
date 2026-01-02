@@ -83,7 +83,7 @@ export const OfferCard: FC<OfferCardProps> = ({
                         )}
                     </div>
                     <span className="token-amount">{vaultAmount.toFixed(4)}</span>
-                    <span className="token-symbol">{tokenA?.symbol || "TOKEN"}</span>
+                    <span className="token-symbol">{tokenA ? `${tokenA.symbol} - ${tokenA.name}` : "TOKEN"}</span>
                 </div>
 
                 <span className="exchange-arrow">→</span>
@@ -97,7 +97,7 @@ export const OfferCard: FC<OfferCardProps> = ({
                         )}
                     </div>
                     <span className="token-amount">{demandedAmount.toFixed(4)}</span>
-                    <span className="token-symbol">{tokenB?.symbol || "TOKEN"}</span>
+                    <span className="token-symbol">{tokenB ? `${tokenB.symbol} - ${tokenB.name}` : "TOKEN"}</span>
                 </div>
             </div>
 
